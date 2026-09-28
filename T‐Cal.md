@@ -126,3 +126,33 @@ never renew heating. Independent cutoff behavior, heater current, hottest-part
 temperature, supply margin and heating/cooling calibration residuals must be
 measured before practical use. Host fault injection and successful firmware
 builds are not electrical, thermal or calibration-quality validation.
+
+
+## Heated calibration start controls
+
+Heated T-Cal is enabled on P00/P10 builds with `CONFIG_SENSOR_TCAL_HEATED`.
+It never starts automatically at boot. Local `tcal heat start [temp]`,
+`tcal heat stop`, and `tcal heat status` remain available.
+
+P00 explicitly maps the `heater-button` devicetree alias to `button1`, the
+same node as `sw1`. Firmware uses `DT_ALIAS(heater_button)`, not the presence
+of `sw1`, to enable this input. P10 has no heater-button mapping; its P0.13
+is the IMU chip select.
+
+While running, release the heater button, then hold it for approximately
+3 seconds to start at the configured default target (currently 44 C).
+The input uses 50 ms release debounce and one attempt per hold. A button held
+at boot or a GPIO read failure requires a fresh stable release; an interrupted
+hold restarts the 3-second timer. OTA, an existing heated session, or a rejected
+start consumes the gesture; continuing to hold cannot start heating later.
+This button does not stop an active session.
+
+Matching receiver firmware and its updated host tool also support
+`send <id|all> tcal heat start`. HID opcode/PONG flag `0x27` starts with
+the tracker's configured default target; it carries no temperature argument.
+`0xE0` remains reserved for receiver event subscriptions.
+Both new inputs use the same heater admission and safety checks as the
+local CLI. A refused wireless start is consumed, not deferred until the
+tracker becomes available. Receiver ACK confirms delivery, not successful
+heater admission or calibration; use local `tcal heat status` to inspect
+the session. Wireless stop and calibration-event watching are not added.
